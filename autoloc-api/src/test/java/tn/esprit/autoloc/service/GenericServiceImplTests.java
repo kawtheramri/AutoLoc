@@ -177,8 +177,8 @@ class GenericServiceImplTests {
         existante.setIdAgence(5L);
         when(agenceRepository.findById(5L)).thenReturn(Optional.of(existante));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(5L, Agence.builder().adresse("x").build()));
+        Agence agence = Agence.builder().adresse("x").build();
+        assertThrows(IllegalArgumentException.class, () -> service.update(5L, agence));
         verify(agenceRepository, never()).save(any());
     }
 

@@ -14,46 +14,52 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Client;
 import tn.esprit.autoloc.service.IClientService;
+import tn.esprit.autoloc.web.dto.ClientDto;
+import tn.esprit.autoloc.web.mapper.ClientMapper;
 
 import java.util.List;
 
-@SuppressWarnings("java:S4684")
 @RestController
 @RequestMapping("/clients")
 public class ClientController {
 
     private final IClientService clientService;
+    private final ClientMapper clientMapper;
 
-    public ClientController(@Qualifier("clientServiceImpl") IClientService clientService) {
+    public ClientController(@Qualifier("clientServiceImpl") IClientService clientService,
+                            ClientMapper clientMapper) {
         this.clientService = clientService;
+        this.clientMapper = clientMapper;
     }
 
     @GetMapping
-    public List<Client> findAll() {
-        return clientService.findAll();
+    public List<ClientDto> findAll() {
+        return clientMapper.toDtoList(clientService.findAll());
     }
 
     @GetMapping("/{id}")
-    public Client findById(@PathVariable Long id) {
-        return clientService.findById(id);
+    public ClientDto findById(@PathVariable Long id) {
+        return clientMapper.toDto(clientService.findById(id));
     }
 
     // Ajout
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Client create(@Valid @RequestBody Client client) {
-        if (client.getIdClient() != null) {
+    public ClientDto create(@Valid @RequestBody ClientDto clientDto) {
+        if (clientDto.getIdClient() != null) {
             throw new IllegalArgumentException("L'identifiant doit être vide à la création");
         }
-        return clientService.save(client);
+        Client client = clientMapper.toEntity(clientDto);
+        return clientMapper.toDto(clientService.save(client));
     }
 
     // Modification
     @PutMapping("/{id}")
-    public Client update(@PathVariable Long id, @Valid @RequestBody Client client) {
+    public ClientDto update(@PathVariable Long id, @Valid @RequestBody ClientDto clientDto) {
         clientService.findById(id);          // lève l'exception "introuvable" → 404
+        Client client = clientMapper.toEntity(clientDto);
         client.setIdClient(id);              // l'id du chemin gagne sur celui du corps
-        return clientService.save(client);
+        return clientMapper.toDto(clientService.save(client));
     }
 
     // Suppression

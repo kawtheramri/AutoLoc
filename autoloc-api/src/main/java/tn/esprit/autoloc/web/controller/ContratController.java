@@ -14,46 +14,52 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Contrat;
 import tn.esprit.autoloc.service.IContratService;
+import tn.esprit.autoloc.web.dto.ContratDto;
+import tn.esprit.autoloc.web.mapper.ContratMapper;
 
 import java.util.List;
 
-@SuppressWarnings("java:S4684")
 @RestController
 @RequestMapping("/contrats")
 public class ContratController {
 
     private final IContratService contratService;
+    private final ContratMapper contratMapper;
 
-    public ContratController(@Qualifier("contratServiceImpl") IContratService contratService) {
+    public ContratController(@Qualifier("contratServiceImpl") IContratService contratService,
+                             ContratMapper contratMapper) {
         this.contratService = contratService;
+        this.contratMapper = contratMapper;
     }
 
     @GetMapping
-    public List<Contrat> findAll() {
-        return contratService.findAll();
+    public List<ContratDto> findAll() {
+        return contratMapper.toDtoList(contratService.findAll());
     }
 
     @GetMapping("/{id}")
-    public Contrat findById(@PathVariable Long id) {
-        return contratService.findById(id);
+    public ContratDto findById(@PathVariable Long id) {
+        return contratMapper.toDto(contratService.findById(id));
     }
 
     // Ajout
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Contrat create(@Valid @RequestBody Contrat contrat) {
-        if (contrat.getIdContrat() != null) {
+    public ContratDto create(@Valid @RequestBody ContratDto contratDto) {
+        if (contratDto.getIdContrat() != null) {
             throw new IllegalArgumentException("L'identifiant doit être vide à la création");
         }
-        return contratService.save(contrat);
+        Contrat contrat = contratMapper.toEntity(contratDto);
+        return contratMapper.toDto(contratService.save(contrat));
     }
 
     // Modification
     @PutMapping("/{id}")
-    public Contrat update(@PathVariable Long id, @Valid @RequestBody Contrat contrat) {
+    public ContratDto update(@PathVariable Long id, @Valid @RequestBody ContratDto contratDto) {
         contratService.findById(id);          // lève l'exception "introuvable" → 404
+        Contrat contrat = contratMapper.toEntity(contratDto);
         contrat.setIdContrat(id);             // l'id du chemin gagne sur celui du corps
-        return contratService.save(contrat);
+        return contratMapper.toDto(contratService.save(contrat));
     }
 
     // Suppression

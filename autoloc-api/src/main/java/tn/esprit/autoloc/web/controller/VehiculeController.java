@@ -13,47 +13,63 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Vehicule;
+import tn.esprit.autoloc.service.IAgenceService;
 import tn.esprit.autoloc.service.IVehiculeService;
+import tn.esprit.autoloc.web.dto.VehiculeDto;
+import tn.esprit.autoloc.web.mapper.VehiculeMapper;
 
 import java.util.List;
 
-@SuppressWarnings("java:S4684")
 @RestController
 @RequestMapping("/vehicules")
 public class VehiculeController {
 
     private final IVehiculeService vehiculeService;
+    private final VehiculeMapper vehiculeMapper;
+    private final IAgenceService agenceService;
 
-    public VehiculeController(@Qualifier("vehiculeServiceImpl") IVehiculeService vehiculeService) {
+    public VehiculeController(@Qualifier("vehiculeServiceImpl") IVehiculeService vehiculeService,
+                              VehiculeMapper vehiculeMapper,
+                              @Qualifier("agenceServiceImpl") IAgenceService agenceService) {
         this.vehiculeService = vehiculeService;
+        this.vehiculeMapper = vehiculeMapper;
+        this.agenceService = agenceService;
     }
 
     @GetMapping
-    public List<Vehicule> findAll() {
-        return vehiculeService.findAll();
+    public List<VehiculeDto> findAll() {
+        return vehiculeMapper.toDtoList(vehiculeService.findAll());
     }
 
     @GetMapping("/{id}")
-    public Vehicule findById(@PathVariable Long id) {
-        return vehiculeService.findById(id);
+    public VehiculeDto findById(@PathVariable Long id) {
+        return vehiculeMapper.toDto(vehiculeService.findById(id));
     }
 
     // Ajout
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Vehicule create(@Valid @RequestBody Vehicule vehicule) {
-        if (vehicule.getIdVehicule() != null) {
+    public VehiculeDto create(@Valid @RequestBody VehiculeDto vehiculeDto) {
+        if (vehiculeDto.getIdVehicule() != null) {
             throw new IllegalArgumentException("L'identifiant doit être vide à la création");
         }
-        return vehiculeService.save(vehicule);
+        Vehicule vehicule = vehiculeMapper.toEntity(vehiculeDto);
+        if (vehiculeDto.getAgenceId() != null) {
+            vehicule.setAgence(agenceService.findById(vehiculeDto.getAgenceId()));
+        }
+        return vehiculeMapper.toDto(vehiculeService.save(vehicule));
     }
 
     // Modification
     @PutMapping("/{id}")
-    public Vehicule update(@PathVariable Long id, @Valid @RequestBody Vehicule vehicule) {
-        vehiculeService.findById(id);          // lève l'exception "introuvable" → 404
+    public VehiculeDto update(@PathVariable Long id, @Valid @RequestBody VehiculeDto vehiculeDto) {
+        Vehicule existant = vehiculeService.findById(id);   // 404 si introuvable
+        Vehicule vehicule = vehiculeMapper.toEntity(vehiculeDto);
         vehicule.setIdVehicule(id);            // l'id du chemin gagne sur celui du corps
-        return vehiculeService.save(vehicule);
+        vehicule.setAgence(existant.getAgence());           // on garde les relations
+        vehicule.setReservations(existant.getReservations());
+        vehicule.setEquipements(existant.getEquipements());
+        return vehiculeMapper.toDto(vehiculeService.save(vehicule));
     }
 
     // Suppression
@@ -65,18 +81,18 @@ public class VehiculeController {
 
     // Étape 2 : désaffecter le véhicule de son agence
     @DeleteMapping("/{id}/agence")
-    public Vehicule desaffecter(@PathVariable Long id) {
-        return vehiculeService.desaffecter(id);
+    public VehiculeDto desaffecter(@PathVariable Long id) {
+        return vehiculeMapper.toDto(vehiculeService.desaffecter(id));
     }
 
     // Étape 5 : affecter le véhicule à une agence
     @PutMapping("/{idVehicule}/agence/{idAgence}")
-    public Vehicule affecterAgence(@PathVariable Long idVehicule, @PathVariable Long idAgence) {
-        return vehiculeService.affecterAgence(idVehicule, idAgence);
+    public VehiculeDto affecterAgence(@PathVariable Long idVehicule, @PathVariable Long idAgence) {
+        return vehiculeMapper.toDto(vehiculeService.affecterAgence(idVehicule, idAgence));
     }
 
     @PutMapping("/{idVehicule}/equipements/{idEquipement}")
-    public Vehicule affecterEquipement(@PathVariable Long idVehicule, @PathVariable Long idEquipement) {
-        return vehiculeService.affecterEquipement(idVehicule, idEquipement);
+    public VehiculeDto affecterEquipement(@PathVariable Long idVehicule, @PathVariable Long idEquipement) {
+        return vehiculeMapper.toDto(vehiculeService.affecterEquipement(idVehicule, idEquipement));
     }
 }

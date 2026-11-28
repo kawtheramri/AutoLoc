@@ -180,8 +180,8 @@ class AgenceServiceImplTests {
     void ajouterEmployesSurAgenceIntrouvableLeveResourceNotFound() {
         when(agenceRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class,
-                () -> service.ajouterEmployes(999L, Agence.builder().build()));
+        Agence agence = Agence.builder().build();
+        assertThrows(ResourceNotFoundException.class, () -> service.ajouterEmployes(999L, agence));
         verify(employeService, never()).save(any());
     }
 }

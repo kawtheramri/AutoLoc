@@ -14,46 +14,60 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Maintenance;
 import tn.esprit.autoloc.service.IMaintenanceService;
+import tn.esprit.autoloc.service.IVehiculeService;
+import tn.esprit.autoloc.web.dto.MaintenanceDto;
+import tn.esprit.autoloc.web.mapper.MaintenanceMapper;
 
 import java.util.List;
 
-@SuppressWarnings("java:S4684")
 @RestController
 @RequestMapping("/maintenances")
 public class MaintenanceController {
 
     private final IMaintenanceService maintenanceService;
+    private final MaintenanceMapper maintenanceMapper;
+    private final IVehiculeService vehiculeService;
 
-    public MaintenanceController(@Qualifier("maintenanceServiceImpl") IMaintenanceService maintenanceService) {
+    public MaintenanceController(@Qualifier("maintenanceServiceImpl") IMaintenanceService maintenanceService,
+                                 MaintenanceMapper maintenanceMapper,
+                                 IVehiculeService vehiculeService) {
         this.maintenanceService = maintenanceService;
+        this.maintenanceMapper = maintenanceMapper;
+        this.vehiculeService = vehiculeService;
     }
 
     @GetMapping
-    public List<Maintenance> findAll() {
-        return maintenanceService.findAll();
+    public List<MaintenanceDto> findAll() {
+        return maintenanceMapper.toDtoList(maintenanceService.findAll());
     }
 
     @GetMapping("/{id}")
-    public Maintenance findById(@PathVariable Long id) {
-        return maintenanceService.findById(id);
+    public MaintenanceDto findById(@PathVariable Long id) {
+        return maintenanceMapper.toDto(maintenanceService.findById(id));
     }
 
     // Ajout
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Maintenance create(@Valid @RequestBody Maintenance maintenance) {
-        if (maintenance.getIdMaintenance() != null) {
+    public MaintenanceDto create(@Valid @RequestBody MaintenanceDto maintenanceDto) {
+        if (maintenanceDto.getIdMaintenance() != null) {
             throw new IllegalArgumentException("L'identifiant doit être vide à la création");
         }
-        return maintenanceService.save(maintenance);
+        Maintenance maintenance = maintenanceMapper.toEntity(maintenanceDto);
+        if (maintenanceDto.getVehiculeId() != null) {
+            maintenance.setVehicule(vehiculeService.findById(maintenanceDto.getVehiculeId()));
+        }
+        return maintenanceMapper.toDto(maintenanceService.save(maintenance));
     }
 
     // Modification
     @PutMapping("/{id}")
-    public Maintenance update(@PathVariable Long id, @Valid @RequestBody Maintenance maintenance) {
-        maintenanceService.findById(id);         // lève l'exception "introuvable" → 404
+    public MaintenanceDto update(@PathVariable Long id, @Valid @RequestBody MaintenanceDto maintenanceDto) {
+        Maintenance existant = maintenanceService.findById(id);   // lève l'exception "introuvable" → 404
+        Maintenance maintenance = maintenanceMapper.toEntity(maintenanceDto);
         maintenance.setIdMaintenance(id);      // l'id du chemin gagne sur celui du corps
-        return maintenanceService.save(maintenance);
+        maintenance.setVehicule(existant.getVehicule());        // on garde les relations
+        return maintenanceMapper.toDto(maintenanceService.save(maintenance));
     }
 
     // Suppression

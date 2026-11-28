@@ -14,46 +14,52 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Equipement;
 import tn.esprit.autoloc.service.IEquipementService;
+import tn.esprit.autoloc.web.dto.EquipementDto;
+import tn.esprit.autoloc.web.mapper.EquipementMapper;
 
 import java.util.List;
 
-@SuppressWarnings("java:S4684")
 @RestController
 @RequestMapping("/equipements")
 public class EquipementController {
 
     private final IEquipementService equipementService;
+    private final EquipementMapper equipementMapper;
 
-    public EquipementController(@Qualifier("equipementServiceImpl") IEquipementService equipementService) {
+    public EquipementController(@Qualifier("equipementServiceImpl") IEquipementService equipementService,
+                                EquipementMapper equipementMapper) {
         this.equipementService = equipementService;
+        this.equipementMapper = equipementMapper;
     }
 
     @GetMapping
-    public List<Equipement> findAll() {
-        return equipementService.findAll();
+    public List<EquipementDto> findAll() {
+        return equipementMapper.toDtoList(equipementService.findAll());
     }
 
     @GetMapping("/{id}")
-    public Equipement findById(@PathVariable Long id) {
-        return equipementService.findById(id);
+    public EquipementDto findById(@PathVariable Long id) {
+        return equipementMapper.toDto(equipementService.findById(id));
     }
 
     // Ajout
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Equipement create(@Valid @RequestBody Equipement equipement) {
-        if (equipement.getIdEquipement() != null) {
+    public EquipementDto create(@Valid @RequestBody EquipementDto equipementDto) {
+        if (equipementDto.getIdEquipement() != null) {
             throw new IllegalArgumentException("L'identifiant doit être vide à la création");
         }
-        return equipementService.save(equipement);
+        Equipement equipement = equipementMapper.toEntity(equipementDto);
+        return equipementMapper.toDto(equipementService.save(equipement));
     }
 
     // Modification
     @PutMapping("/{id}")
-    public Equipement update(@PathVariable Long id, @Valid @RequestBody Equipement equipement) {
+    public EquipementDto update(@PathVariable Long id, @Valid @RequestBody EquipementDto equipementDto) {
         equipementService.findById(id);          // lève l'exception "introuvable" → 404
+        Equipement equipement = equipementMapper.toEntity(equipementDto);
         equipement.setIdEquipement(id);         // l'id du chemin gagne sur celui du corps
-        return equipementService.save(equipement);
+        return equipementMapper.toDto(equipementService.save(equipement));
     }
 
     // Suppression

@@ -63,8 +63,8 @@ class PaiementServiceImplTests {
         Paiement paiement = Paiement.builder().idPaiement(1L).build();
         when(paiementRepository.findById(1L)).thenReturn(Optional.of(paiement));
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> service.update(1L, Paiement.builder().build()));
+        Paiement entite = Paiement.builder().build();
+        assertThrows(UnsupportedOperationException.class, () -> service.update(1L, entite));
         verify(paiementRepository, never()).save(any());
     }
 }
