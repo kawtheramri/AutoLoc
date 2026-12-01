@@ -55,6 +55,17 @@ public class AgenceController {
         return agenceMapper.toDto(agenceService.findById(id));
     }
 
+    // Chap 11
+    @GetMapping("/findByNom")
+    public AgenceDto findByNom(@RequestParam String nom) {
+        return agenceMapper.toDto(agenceService.findByNom(nom));
+    }
+
+    @GetMapping("/findByAdresse")
+    public List<AgenceDto> findByAdresse(@RequestParam String adresse) {
+        return agenceMapper.toDtoList(agenceService.findByAdresse(adresse));
+    }
+
     @GetMapping("/{id}/simuler")
     public String simuler(@PathVariable Long id,
                           @RequestParam("jours") int jours,

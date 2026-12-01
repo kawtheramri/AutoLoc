@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tn.esprit.autoloc.Utils;
 import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.exception.MultipleChoiceException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 
@@ -81,5 +82,23 @@ public class BasicAgenceServiceImpl implements IAgenceService {
     @Override
     public boolean hasVehicules(Long id) {
         return false;
+    }
+
+    // Chap 11 - Étape 4 : recherche par nom exact (introuvable -> 404, non unique -> 300)
+    @Override
+    public Agence findByNom(String nom) {
+        var list = agenceRepository.findByNom(nom);
+
+        if (list.isEmpty()) {
+            throw new ResourceNotFoundException("Agence", "le nom", nom);
+        }
+        if (list.size() > 1) {
+            throw new MultipleChoiceException("Agence", "le nom", nom);
+        }
+        return list.get(0);
+    }
+    @Override
+    public List<Agence> findByAdresse(String adresse) {
+        return agenceRepository.findByAdresseContainingIgnoreCase(adresse);
     }
 }

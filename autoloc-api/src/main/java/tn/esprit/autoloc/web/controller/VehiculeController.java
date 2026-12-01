@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Vehicule;
@@ -18,6 +19,7 @@ import tn.esprit.autoloc.service.IVehiculeService;
 import tn.esprit.autoloc.web.dto.VehiculeDto;
 import tn.esprit.autoloc.web.mapper.VehiculeMapper;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -94,5 +96,10 @@ public class VehiculeController {
     @PutMapping("/{idVehicule}/equipements/{idEquipement}")
     public VehiculeDto affecterEquipement(@PathVariable Long idVehicule, @PathVariable Long idEquipement) {
         return vehiculeMapper.toDto(vehiculeService.affecterEquipement(idVehicule, idEquipement));
+    }
+
+    @GetMapping("/findByTarif")
+    public List<VehiculeDto> findByTarif(@RequestParam BigDecimal tarif) {
+        return vehiculeMapper.toDtoList(vehiculeService.findByTarifMin(tarif));
     }
 }

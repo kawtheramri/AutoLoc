@@ -12,9 +12,13 @@ import tn.esprit.autoloc.repository.IAgenceRepository;
 import tn.esprit.autoloc.repository.IEquipementRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 @Service
 public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> implements IVehiculeService {
 
+    private final IVehiculeRepository vehiculeRepository;
     private final IAgenceRepository agenceRepository;
     private final IEquipementRepository equipementRepository;
     private final StrategieOffres strategies;
@@ -24,9 +28,15 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
                                IEquipementRepository equipementRepository,
                                StrategieOffres strategies) {
         super(vehiculeRepository);
+        this.vehiculeRepository = vehiculeRepository;
         this.agenceRepository = agenceRepository;
         this.equipementRepository = equipementRepository;
         this.strategies = strategies;
+    }
+
+    // Accès au dépôt spécifique des véhicules
+    private IVehiculeRepository getRepository() {
+        return vehiculeRepository;
     }
 
     @Override
@@ -87,7 +97,6 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
         return v;
     }
 
-    // Étape 6
     @Override
     @Transactional
     public Vehicule affecterEquipement(Long idVehicule, Long idEquipement) {
@@ -95,7 +104,12 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
         Equipement e = equipementRepository.findById(idEquipement)
                 .orElseThrow(() -> new ResourceNotFoundException("Equipement", String.valueOf(idEquipement)));
         v.getEquipements().add(e);
-        e.getVehicules().add(v);      // synchronise l'autre côté (celui qui porte la table de jointure)
+        e.getVehicules().add(v);
         return v;
+    }
+
+    @Override
+    public List<Vehicule> findByTarifMin(BigDecimal tarif) {
+        return getRepository().findByTarifJournalierGreaterThanEqualOrderByTarifJournalierDesc(tarif);
     }
 }
