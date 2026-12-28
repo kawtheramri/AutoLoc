@@ -1,5 +1,10 @@
 package tn.esprit.autoloc.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,8 +17,11 @@ import tn.esprit.autoloc.domain.Employe;
 import tn.esprit.autoloc.domain.RoleEmploye;
 import tn.esprit.autoloc.domain.StatutVehicule;
 import tn.esprit.autoloc.domain.Vehicule;
+import tn.esprit.autoloc.exception.MultipleChoiceException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.repository.dto.AgenceNbEmployesDto;
+import tn.esprit.autoloc.repository.dto.AgenceNbVehiculesDto;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
@@ -99,14 +107,57 @@ class AgenceServiceImplTests {
     }
 
     @Test
+    void findNbEmployesParAgenceRetourneLesDonneesDuDepot() {
+        List<AgenceNbEmployesDto> agences = List.of(
+                new AgenceNbEmployesDto(1L, "Agence Ariana", 5, 3L),
+                new AgenceNbEmployesDto(2L, "Agence Lac", 0, 0L));
+        when(agenceRepository.agencesAvecStats()).thenReturn(agences);
+
+        assertEquals(agences, service.findNbEmployesParAgence());
+        verify(agenceRepository).agencesAvecStats();
+    }
+
+    @Test
+    void controlerEffectifsChargeLesStatsDepuisLeDepot() {
+        Logger logger = (Logger) LoggerFactory.getLogger(AgenceServiceImpl.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        when(agenceRepository.agencesAvecStats()).thenReturn(List.of(
+                new AgenceNbEmployesDto(11L, "Agence ariana", 5, 0L),
+                new AgenceNbEmployesDto(12L, "Agence Lac", 2, 2L)));
+
+        try {
+            assertDoesNotThrow(() -> service.controlerEffectifs());
+
+            List<ILoggingEvent> warnings = appender.list.stream()
+                    .filter(event -> event.getLevel() == Level.WARN)
+                    .toList();
+            assertEquals(1, warnings.size());
+            assertEquals("Incohérence agence 11 (Agence ariana) : effectif = 5, employés réels = 0",
+                    warnings.get(0).getFormattedMessage());
+            assertTrue(appender.list.stream()
+                    .anyMatch(event -> event.getLevel() == Level.INFO
+                            && "Agence ariana : effectif déclaré 5, employés réels 0 => INCOHÉRENCE"
+                            .equals(event.getFormattedMessage())));
+            verify(agenceRepository).agencesAvecStats();
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     void updateAvecAgenceValide() {
         Agence existante = agenceValide();
         existante.setIdAgence(ID_AGENCE);
+        existante.setEffectif(3);
         Agence modifiee = Agence.builder()
                 .nom("Agence Lac")
                 .adresse("2 Rue du Lac")
                 .telephone("71123456")
                 .ville("Ariana")
+                .effectif(5)
                 .build();
         when(agenceRepository.findById(ID_AGENCE)).thenReturn(Optional.of(existante));
         when(agenceRepository.save(existante)).thenReturn(existante);
@@ -115,6 +166,7 @@ class AgenceServiceImplTests {
 
         assertEquals("Agence Lac", existante.getNom());
         assertEquals("Ariana", existante.getVille());
+        assertEquals(5, existante.getEffectif());
         assertSame(existante, updated);
     }
 
@@ -183,5 +235,58 @@ class AgenceServiceImplTests {
         Agence agence = Agence.builder().build();
         assertThrows(ResourceNotFoundException.class, () -> service.ajouterEmployes(999L, agence));
         verify(employeService, never()).save(any());
+    }
+
+    @Test
+    void findByNomAvecUnSeulResultat() {
+        Agence agence = agenceValide();
+        when(agenceRepository.findByNom("Agence ariana")).thenReturn(List.of(agence));
+
+        assertSame(agence, service.findByNom("Agence ariana"));
+    }
+
+    @Test
+    void findByNomIntrouvableLeveResourceNotFound() {
+        when(agenceRepository.findByNom("Inconnue")).thenReturn(List.of());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.findByNom("Inconnue"));
+    }
+
+    @Test
+    void findByNomNonUniqueLeveMultipleChoice() {
+        when(agenceRepository.findByNom("Agence ariana"))
+                .thenReturn(List.of(agenceValide(), agenceValide()));
+
+        assertThrows(MultipleChoiceException.class, () -> service.findByNom("Agence ariana"));
+    }
+
+    @Test
+    void findByAdresseDelegueAuDepot() {
+        List<Agence> agences = List.of(agenceValide());
+        when(agenceRepository.findByAdresseContainingIgnoreCase("hedi")).thenReturn(agences);
+
+        assertEquals(agences, service.findByAdresse("hedi"));
+    }
+
+    @Test
+    void findNbVehiculesParAgenceDelegueAuDepot() {
+        List<AgenceNbVehiculesDto> stats = List.of(new AgenceNbVehiculesDto(1L, "Agence ariana", 4L));
+        when(agenceRepository.compterVehiculesParAgence()).thenReturn(stats);
+
+        assertEquals(stats, service.findNbVehiculesParAgence());
+    }
+
+    @Test
+    void updateAvecVerificationEchouee() {
+        when(agenceRepository.findById(5L)).thenReturn(Optional.of(agenceValide()));
+        Agence invalide = Agence.builder().nom("Agence Lac").build();
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(5L, invalide));
+        verify(agenceRepository, never()).save(any());
+    }
+
+    @Test
+    void hasVehiculesRetourneFaux() {
+        assertFalse(service.hasVehicules(ID_AGENCE));
     }
 }

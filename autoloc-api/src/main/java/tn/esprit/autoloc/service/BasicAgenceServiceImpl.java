@@ -7,6 +7,8 @@ import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.exception.MultipleChoiceException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.repository.dto.AgenceNbEmployesDto;
+import tn.esprit.autoloc.repository.dto.AgenceNbVehiculesDto;
 
 import java.util.Collections;
 import java.util.List;
@@ -68,6 +70,7 @@ public class BasicAgenceServiceImpl implements IAgenceService {
         existing.setAdresse(agence.getAdresse());
         existing.setTelephone(agence.getTelephone());
         existing.setVille(agence.getVille());
+        existing.setEffectif(agence.getEffectif());
         return agenceRepository.save(existing);
     }
 
@@ -97,8 +100,26 @@ public class BasicAgenceServiceImpl implements IAgenceService {
         }
         return list.get(0);
     }
+
+    // Chap 11 - Étape 6 : recherche par partie de l'adresse
     @Override
     public List<Agence> findByAdresse(String adresse) {
         return agenceRepository.findByAdresseContainingIgnoreCase(adresse);
+    }
+
+    // Chap 11 - Étape 15 : agences avec leur nombre de véhicules
+    @Override
+    public List<AgenceNbVehiculesDto> findNbVehiculesParAgence() {
+        return agenceRepository.compterVehiculesParAgence();
+    }
+
+    @Override
+    public List<AgenceNbEmployesDto> findNbEmployesParAgence() {
+        return agenceRepository.agencesAvecStats();
+    }
+
+    @Override
+    public void controlerEffectifs() {
+        // Le contrôle planifié est volontairement réservé à AgenceServiceImpl pour éviter les doublons.
     }
 }

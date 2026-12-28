@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.domain.Employe;
+import tn.esprit.autoloc.repository.dto.AgenceNbEmployesDto;
+import tn.esprit.autoloc.repository.dto.AgenceNbVehiculesDto;
 import tn.esprit.autoloc.service.IAgenceEmployeService;
 import tn.esprit.autoloc.service.IAgenceService;
 import tn.esprit.autoloc.service.IAgenceSimulation;
@@ -55,15 +57,27 @@ public class AgenceController {
         return agenceMapper.toDto(agenceService.findById(id));
     }
 
-    // Chap 11
+    // Chap 11 - Étape 4 : recherche par nom exact (404 si introuvable, 300 si non unique)
     @GetMapping("/findByNom")
     public AgenceDto findByNom(@RequestParam String nom) {
         return agenceMapper.toDto(agenceService.findByNom(nom));
     }
 
+    // Chap 11 - Étape 6 : recherche par partie de l'adresse
     @GetMapping("/findByAdresse")
     public List<AgenceDto> findByAdresse(@RequestParam String adresse) {
         return agenceMapper.toDtoList(agenceService.findByAdresse(adresse));
+    }
+
+    // Chap 11 - Étape 15 : agences avec leur nombre de véhicules
+    @GetMapping("/nbVehicules")
+    public List<AgenceNbVehiculesDto> findNbVehiculesParAgence() {
+        return agenceService.findNbVehiculesParAgence();
+    }
+
+    @GetMapping("/nbEmployes")
+    public List<AgenceNbEmployesDto> findNbEmployesParAgence() {
+        return agenceService.findNbEmployesParAgence();
     }
 
     @GetMapping("/{id}/simuler")

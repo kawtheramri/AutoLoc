@@ -6,9 +6,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.exception.MultipleChoiceException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.repository.dto.AgenceNbEmployesDto;
+import tn.esprit.autoloc.repository.dto.AgenceNbVehiculesDto;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -115,11 +119,13 @@ class BasicAgenceServiceImplTests {
     void updateAvecAgenceValide() {
         Agence existante = agenceValide();
         existante.setIdAgence(5L);
+        existante.setEffectif(3);
         Agence modifiee = Agence.builder()
                 .nom("Agence Lac")
                 .adresse("2 Rue du Lac")
                 .telephone("71123456")
                 .ville("Ariana")
+                .effectif(5)
                 .build();
         when(agenceRepository.findById(5L)).thenReturn(Optional.of(existante));
         when(agenceRepository.save(existante)).thenReturn(existante);
@@ -128,6 +134,7 @@ class BasicAgenceServiceImplTests {
 
         assertEquals("Agence Lac", existante.getNom());
         assertEquals("Ariana", existante.getVille());
+        assertEquals(5, existante.getEffectif());
         assertSame(existante, updated);
     }
 
@@ -150,5 +157,70 @@ class BasicAgenceServiceImplTests {
     void hasVehiculesEstImplementeBasiquement() {
         // BasicAgenceServiceImpl : pas de gestion des vehicules
         assertFalse(service.hasVehicules(5L));
+    }
+
+    @Test
+    void findNbEmployesParAgenceDelegueAuDepot() {
+        List<AgenceNbEmployesDto> agences =
+                List.of(new AgenceNbEmployesDto(1L, "Agence Ariana", 5, 3L));
+        when(agenceRepository.agencesAvecStats()).thenReturn(agences);
+
+        assertEquals(agences, service.findNbEmployesParAgence());
+        verify(agenceRepository).agencesAvecStats();
+    }
+
+    @Test
+    void findByNomAvecUnSeulResultat() {
+        Agence agence = agenceValide();
+        when(agenceRepository.findByNom("Agence ariana")).thenReturn(List.of(agence));
+
+        assertSame(agence, service.findByNom("Agence ariana"));
+    }
+
+    @Test
+    void findByNomIntrouvableLeveResourceNotFound() {
+        when(agenceRepository.findByNom("Inconnue")).thenReturn(List.of());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.findByNom("Inconnue"));
+    }
+
+    @Test
+    void findByNomNonUniqueLeveMultipleChoice() {
+        when(agenceRepository.findByNom("Agence ariana"))
+                .thenReturn(List.of(agenceValide(), agenceValide()));
+
+        assertThrows(MultipleChoiceException.class, () -> service.findByNom("Agence ariana"));
+    }
+
+    @Test
+    void findByAdresseDelegueAuDepot() {
+        List<Agence> agences = List.of(agenceValide());
+        when(agenceRepository.findByAdresseContainingIgnoreCase("hedi")).thenReturn(agences);
+
+        assertEquals(agences, service.findByAdresse("hedi"));
+    }
+
+    @Test
+    void findNbVehiculesParAgenceDelegueAuDepot() {
+        List<AgenceNbVehiculesDto> stats = List.of(new AgenceNbVehiculesDto(1L, "Agence ariana", 4L));
+        when(agenceRepository.compterVehiculesParAgence()).thenReturn(stats);
+
+        assertEquals(stats, service.findNbVehiculesParAgence());
+    }
+
+    @Test
+    void updateAvecVerificationEchouee() {
+        when(agenceRepository.findById(5L)).thenReturn(Optional.of(agenceValide()));
+        Agence invalide = Agence.builder().nom("Agence Lac").build();
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(5L, invalide));
+        verify(agenceRepository, never()).save(any());
+    }
+
+    @Test
+    void controlerEffectifsNeFaitRien() {
+        service.controlerEffectifs();
+
+        verifyNoInteractions(agenceRepository);
     }
 }

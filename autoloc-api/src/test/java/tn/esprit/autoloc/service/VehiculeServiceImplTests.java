@@ -158,4 +158,86 @@ class VehiculeServiceImplTests {
         assertThrows(IllegalArgumentException.class, () -> service.create(vehicule));
         verify(vehiculeRepository, never()).save(any());
     }
+
+    @Test
+    void updateRecopieLesChamps() {
+        Vehicule existant = vehicule("100");
+        Agence agence = Agence.builder().idAgence(2L).nom("Agence Lac").build();
+        Vehicule modifie = Vehicule.builder()
+                .immatriculation("999999TU")
+                .marque("Isuzu")
+                .modele("DMax")
+                .categorie(CategorieVehicule.SUV)
+                .statut(StatutVehicule.DISPONIBLE)
+                .tarifJournalier(new BigDecimal("150"))
+                .agence(agence)
+                .build();
+        when(vehiculeRepository.findById(ID_VEHICULE)).thenReturn(Optional.of(existant));
+        when(vehiculeRepository.save(existant)).thenReturn(existant);
+
+        Vehicule result = service.update(ID_VEHICULE, modifie);
+
+        assertSame(existant, result);
+        assertEquals("999999TU", result.getImmatriculation());
+        assertEquals("Isuzu", result.getMarque());
+        assertEquals("DMax", result.getModele());
+        assertEquals(CategorieVehicule.SUV, result.getCategorie());
+        assertEquals(new BigDecimal("150"), result.getTarifJournalier());
+        assertSame(agence, result.getAgence());
+    }
+
+    @Test
+    void desaffecterVehiculeIntrouvableLeveResourceNotFound() {
+        when(vehiculeRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.desaffecter(999L));
+    }
+
+    @Test
+    void findByImmatriculationAvecVehiculeExistant() {
+        Vehicule vehicule = vehicule("100");
+        when(vehiculeRepository.rechercherParImmatriculation("785414TU")).thenReturn(Optional.of(vehicule));
+
+        assertSame(vehicule, service.findByImmatriculation("785414TU"));
+    }
+
+    @Test
+    void findByImmatriculationIntrouvableLeveResourceNotFound() {
+        when(vehiculeRepository.rechercherParImmatriculation("000TU")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.findByImmatriculation("000TU"));
+    }
+
+    @Test
+    void findByTarifMinDelegueAuDepot() {
+        BigDecimal tarif = new BigDecimal("80");
+        List<Vehicule> vehicules = List.of(vehicule("100"));
+        when(vehiculeRepository.findByTarifJournalierGreaterThanEqualOrderByTarifJournalierDesc(tarif))
+                .thenReturn(vehicules);
+
+        assertEquals(vehicules, service.findByTarifMin(tarif));
+    }
+
+    @Test
+    void findByEffectifAgenceDelegueAuDepot() {
+        List<Vehicule> vehicules = List.of(vehicule("100"));
+        when(vehiculeRepository.rechercherParEffectifAgence(5)).thenReturn(vehicules);
+
+        assertEquals(vehicules, service.findByEffectifAgence(5));
+    }
+
+    @Test
+    void findMarquesDelegueAuDepot() {
+        when(vehiculeRepository.listerMarques()).thenReturn(List.of("Isuzu", "Toyota"));
+
+        assertEquals(List.of("Isuzu", "Toyota"), service.findMarques());
+    }
+
+    @Test
+    void findTarifSuperieurMoyenneDelegueAuDepot() {
+        List<Vehicule> vehicules = List.of(vehicule("100"));
+        when(vehiculeRepository.rechercherTarifSuperieurMoyenne()).thenReturn(vehicules);
+
+        assertEquals(vehicules, service.findTarifSuperieurMoyenne());
+    }
 }

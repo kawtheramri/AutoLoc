@@ -1,5 +1,8 @@
 package tn.esprit.autoloc.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.autoloc.Utils;
@@ -9,15 +12,20 @@ import tn.esprit.autoloc.domain.Employe;
 import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.exception.MultipleChoiceException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
-import tn.esprit.autoloc.io.RapportFactory;
-import tn.esprit.autoloc.io.RapportTexte;
+import tn.esprit.autoloc.io.AgenceReporterFactory;
+import tn.esprit.autoloc.io.IAgenceReporter;
+import tn.esprit.autoloc.io.ReportBehavior;
 import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.repository.dto.AgenceNbEmployesDto;
+import tn.esprit.autoloc.repository.dto.AgenceNbVehiculesDto;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implements IAgenceService, IAgenceSimulation, IAgenceEmployeService {
+
+    private static final Logger log = LoggerFactory.getLogger(AgenceServiceImpl.class);
 
     private final IAgenceRepository agenceRepository;
     private final IVehiculeService vehiculeService;
@@ -53,6 +61,7 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
         existing.setAdresse(updated.getAdresse());
         existing.setTelephone(updated.getTelephone());
         existing.setVille(updated.getVille());
+        existing.setEffectif(updated.getEffectif());
     }
 
     @Override
@@ -71,7 +80,7 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
         return false;
     }
 
-    // Étape 4 : recherche par nom exact (introuvable -> 404, non unique -> 300)
+    // Chap 11 - Étape 4 : recherche par nom exact (introuvable -> 404, non unique -> 300)
     @Override
     public Agence findByNom(String nom) {
         var list = getRepository().findByNom(nom);
@@ -84,24 +93,57 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
         }
         return list.get(0);
     }
+
+    // Chap 11 - Étape 6 : recherche par partie de l'adresse
     @Override
     public List<Agence> findByAdresse(String adresse) {
         return getRepository().findByAdresseContainingIgnoreCase(adresse);
     }
 
+    // Chap 11 - Étape 15 : agences avec leur nombre de véhicules
     @Override
+    public List<AgenceNbVehiculesDto> findNbVehiculesParAgence() {
+        return getRepository().compterVehiculesParAgence();
+    }
+
+    @Override
+    public List<AgenceNbEmployesDto> findNbEmployesParAgence() {
+        return getRepository().agencesAvecStats();
+    }
+
+    @Override
+    @ReportBehavior
     public String simuler(Agence agence, int nbJours, VehiculeOffre offre) {
-        RapportTexte rapport = RapportFactory.creerRapport();
+        IAgenceReporter rapport = AgenceReporterFactory.createReport(this);
 
-        rapport.ecrireEntete(agence);
+        rapport.putHeader("Id : " + agence.getIdAgence()
+                + ", Nom : " + agence.getNom()
+                + ", Tel : " + agence.getTelephone() + "\n");
 
+        double total = 0;
         for (Vehicule vehicule : agence.getVehicules()) {
-            rapport.ajouter(vehiculeService.calculTarif(vehicule, nbJours, offre));
+            total += vehiculeService.calculTarif(vehicule, nbJours, offre);
         }
 
-        rapport.ecrireTotal(rapport.getTotal());
+        rapport.putTarif("Total tarif : " + total);
 
-        return rapport.contenu();
+        return rapport.getString();
+    }
+
+    @Override
+    @Scheduled(fixedRate = 15000)
+    public void controlerEffectifs() {
+        log.info("=== Contrôle des effectifs des agences ===");
+        agenceRepository.agencesAvecStats().forEach(stats -> {
+            boolean incoherent = stats.effectif() != stats.nbEmployes();
+            log.info("{} : effectif déclaré {}, employés réels {}{}",
+                    stats.nom(), stats.effectif(), stats.nbEmployes(),
+                    incoherent ? " => INCOHÉRENCE" : "");
+            if (incoherent) {
+                log.warn("Incohérence agence {} ({}) : effectif = {}, employés réels = {}",
+                        stats.idAgence(), stats.nom(), stats.effectif(), stats.nbEmployes());
+            }
+        });
     }
 
     @Override
