@@ -35,9 +35,11 @@ public class Vehicule {
     private Agence agence;
 
     @OneToMany(mappedBy = "vehicule", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @Builder.Default
     private Set<Reservation> reservations = new HashSet<>();
 
     @ManyToMany(mappedBy = "vehicules")
     @JsonIgnoreProperties("vehicules")
+    @Builder.Default
     private Set<Equipement> equipements = new HashSet<>();
 }

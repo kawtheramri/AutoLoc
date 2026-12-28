@@ -27,10 +27,12 @@ public class Agence {
 
     @OneToMany(mappedBy = "agence", fetch = FetchType.EAGER, cascade = CascadeType.ALL)
     @JsonIgnoreProperties("agence")
+    @Builder.Default
     private Set<Vehicule> vehicules = new HashSet<>();
 
     @OneToMany(mappedBy = "agence", fetch = FetchType.LAZY)
     @JsonIgnoreProperties("agence")
+    @Builder.Default
     private Set<Employe> employes = new HashSet<>();
 
     // Étape 10 : mettre à jour les deux côtés de la relation en un seul appel

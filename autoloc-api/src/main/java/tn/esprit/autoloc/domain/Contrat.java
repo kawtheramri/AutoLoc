@@ -31,6 +31,7 @@ public class Contrat {
     private Boolean valide;
 
     @OneToMany(mappedBy = "contrat", fetch = FetchType.EAGER)
+    @Builder.Default
     private Set<Paiement> paiements = new HashSet<>();
 
     @OneToOne(mappedBy = "contrat")

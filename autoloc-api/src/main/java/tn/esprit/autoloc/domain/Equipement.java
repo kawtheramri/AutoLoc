@@ -34,5 +34,6 @@ public class Equipement {
             inverseJoinColumns = @JoinColumn(name = "id_vehicule")
     )
     @JsonIgnoreProperties("equipements")
+    @Builder.Default
     private Set<Vehicule> vehicules = new HashSet<>();
 }

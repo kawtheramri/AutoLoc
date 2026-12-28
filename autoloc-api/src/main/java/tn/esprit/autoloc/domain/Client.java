@@ -33,5 +33,6 @@ public class Client {
     private LocalDate dateInscription;
 
     @OneToMany(mappedBy = "client", fetch = FetchType.EAGER, cascade = CascadeType.ALL)
+    @Builder.Default
     private Set<Reservation> reservations = new HashSet<>();
 }
